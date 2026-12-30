@@ -1,0 +1,87 @@
+name: mdarena-task-02
+
+# Run MDArena task 02_conc_diff_sys_traj on a GitHub-hosted Linux runner.
+#
+# Why this exists: the local QEMU/TCG VM builds the mdarena:latest base image
+# in ~10-15 h of emulated CPU. A native x86_64 runner builds it in a fraction
+# of that time, then runs the task the same way the VM would.
+#
+# No model/API secret is required: the run uses Harbor's credential-free
+# `oracle` agent (the task's own solution/ directory) and
+# `--disable-verification` skips the LLM judge (which needs
+# CLAUDE_CODE_OAUTH_TOKEN).
+
+on:
+  workflow_dispatch:
+
+jobs:
+  mdarena-02:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          # mdarena:latest is a CUDA devel base plus two GROMACS builds
+          # compiled from source and a large Python stack. The runner's
+          # preinstalled SDKs and tool caches compete for the same disk.
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/hostedtoolcache
+          docker image prune --all --force || true
+          df -h /
+
+      - name: Install uv and Harbor 0.32.0
+        run: |
+          curl -LsSf https://astral.sh/uv/install.sh | sh
+          export PATH="$HOME/.local/bin:$PATH"
+          uv tool install harbor==0.32.0
+          harbor --version
+          # Make the shim available to every later step.
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+
+      - name: Build base image mdarena:latest
+        run: |
+          # There is no Dockerfile at the repo root: the build context is
+          # environment/ (see scripts/build_base_images.sh).
+          docker build --platform linux/amd64 -t mdarena:latest environment
+          docker images
+          docker system df
+
+      - name: Run task 02_conc_diff_sys_traj (oracle agent, verification off)
+        run: |
+          harbor run \
+            -p tasks/02_conc_diff_sys_traj \
+            --agent oracle \
+            --disable-verification \
+            --yes \
+            --job-name ci-02_conc_diff_sys_traj
+
+      - name: Make results readable and summarize
+        if: always()
+        run: |
+          # Container-written files can be root-owned; the artifact action runs
+          # as the runner user, so normalize ownership/perms first.
+          sudo chown -R "$(id -u):$(id -g)" jobs trials 2>/dev/null || true
+          sudo chmod -R a+rX jobs trials 2>/dev/null || true
+          echo "===== result files ====="
+          find jobs trials -type f 2>/dev/null | head -300 || true
+          echo "===== final_answer.txt ====="
+          find jobs trials -name final_answer.txt -print -exec cat {} \; 2>/dev/null || true
+          echo "===== results.json ====="
+          find jobs trials -name results.json -print -exec head -c 6000 {} \; 2>/dev/null || true
+
+      - name: Upload trials and jobs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: mdarena-results
+          path: |
+            trials/
+            jobs/
+          if-no-files-found: warn
+          retention-days: 14
