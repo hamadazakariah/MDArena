@@ -1,0 +1,14 @@
+# Project State — MDArena
+- **Current Goal:** Installer MDArena + Harbor sur ce PC et pouvoir lancer un task benchmark.
+- **Completed:**
+  - Repo cloné dans `MDArena` (50 tasks); `scripts/validate_tasks.py` → « Validated 50 task(s) ».
+  - Python 3.12 user-local (`%LOCALAPPDATA%\Programs\Python\Python312`) + venv `.venv` avec MDArena éditable et `requirements-dev.txt`; `python -m analysis --help` OK, wrapper `%USERPROFILE%\.local\bin\mdarena.cmd`.
+  - Harbor 0.32.0 installé via uv (`%USERPROFILE%\.local\bin\harbor.exe`), ajouté au PATH utilisateur; `harbor --version` → 0.32.0; `mdarena.cmd --help` OK.
+  - `harbor run` s'arrête sur « Docker is not installed or not on PATH ».
+  - Admin via UAC (élévation `Start-Process -Verb RunAs`, utilisateur FU membre Administrateurs) OK; HP ProBook 650 G2, BIOS N76 01.09, Hyper-V-All déjà activé, WSL/VirtualMachinePlatform désactivés.
+  - HP WMI `root\hp\InstrumentedBIOS` accessible en admin: `Virtualization Technology (VTx)` = `*Disable,Enable`, mais `Setup Password` IsSet=1 → `SetBIOSSetting` renvoie 6 (Access Denied) ; mot de passe BIOS oublié.
+  - Alternative Windows sans VT-x : QEMU TCG 11.2.0 installé (`C:\Program Files\qemu`), VM Debian 12 cloud dans `MDArena\vm` (2 vCPU, 3 Go RAM, disque 40 Go, SSH 127.0.0.1:2222 clé `vm\vmkey`, user `mdarena`); Docker 29.10.2 + Compose v5.8.1 + Harbor 0.32.0 installés dans la VM; repo copié dans `~/MDArena`.
+  - Build `mdarena:latest` : 1er essai ~5,8 h (étape 13 à 40 %, tué redémarrage serveur). 2e essai en cours : step #13 ~24 % après ~7 min (TCG emu). Watcher `wait_build.ps1` relancé (poll 180 s) mais détection processus dysfonctionnelle (buildkit tourne sous `dockerd` mais nom `docker-buildx` introuvable). Image pas encore créée. Estimé total 10–15 h sur TCG (sans GPU CUDA / VT-x).
+- **Next Step:** Attendre la fin du build dans la VM (QEMU TCG ~20x plus lent: plusieurs heures probables), puis lancer `harbor run -p tasks/02_conc_diff_sys_traj --disable-verification` (pas de token Anthropic) dans `~/MDArena`; vérifier durée réelle.
+- **Key Files:** `README.md`, `scripts/build_base_images.sh`, `environment/Dockerfile`, `run-config.example.yaml`, `tasks/README.md`, `vm\vmkey`, `.venv\Scripts\python.exe`.
+- **Blockers:** VT-x verrouillé par mot de passe BIOS Setup oublié; juge Anthropic indisponible (utiliser `--disable-verification`); QEMU TCG très lent.
