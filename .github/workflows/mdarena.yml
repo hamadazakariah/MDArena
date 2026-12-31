@@ -1,23 +1,41 @@
-name: mdarena-task-02
+name: mdarena-task
 
-# Run MDArena task 02_conc_diff_sys_traj on a GitHub-hosted Linux runner.
+# Run any MDArena task (or all 50) on a GitHub-hosted Linux runner.
 #
 # Why this exists: the local QEMU/TCG VM builds the mdarena:latest base image
-# in ~10-15 h of emulated CPU. A native x86_64 runner builds it in a fraction
-# of that time, then runs the task the same way the VM would.
+# in ~10-15 h of emulated CPU. A native x86_64 runner builds it in ~30 min,
+# then runs the task the same way the VM would.
 #
-# No model/API secret is required: the run uses Harbor's credential-free
-# `oracle` agent (the task's own solution/ directory) and
-# `--disable-verification` skips the LLM judge (which needs
-# CLAUDE_CODE_OAUTH_TOKEN).
+# Free by default (0 DH):
+#   - public repo -> GitHub-hosted ubuntu-24.04 minutes are free
+#   - Harbor's credential-free `oracle` agent + `--disable-verification`
+#   - the base image is cached on GitHub Container Registry (GHCR): the first
+#     run builds and pushes it (~30-45 min), subsequent runs pull it (~1-3 min)
+#   - optional Telegram notification if TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID
+#     secrets are present (skipped silently otherwise)
+#
+# Inputs:
+#   task: a directory name under tasks/ (ex. 02_conc_diff_sys_traj) or "all".
+
+run-name: "MDArena ${{ inputs.task }}"
 
 on:
   workflow_dispatch:
+    inputs:
+      task:
+        description: 'Task directory under tasks/ (ex. 02_conc_diff_sys_traj) or "all"'
+        required: true
+        default: '02_conc_diff_sys_traj'
+        type: string
 
 jobs:
-  mdarena-02:
+  mdarena:
+    name: mdarena (${{ inputs.task }})
     runs-on: ubuntu-24.04
     timeout-minutes: 360
+    permissions:
+      contents: read
+      packages: write
 
     steps:
       - name: Checkout repository
@@ -26,8 +44,8 @@ jobs:
       - name: Free disk space
         run: |
           # mdarena:latest is a CUDA devel base plus two GROMACS builds
-          # compiled from source and a large Python stack. The runner's
-          # preinstalled SDKs and tool caches compete for the same disk.
+          # compiled from source and a large Python stack (~11.8 GB).
+          # The runner's preinstalled SDKs and tool caches compete for disk.
           sudo rm -rf /usr/share/dotnet
           sudo rm -rf /opt/ghc
           sudo rm -rf /usr/local/lib/android
@@ -44,23 +62,51 @@ jobs:
           # Make the shim available to every later step.
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Build base image mdarena:latest
+      - name: Prepare base image mdarena:latest (pull from GHCR or build)
+        id: image
         run: |
-          # There is no Dockerfile at the repo root: the build context is
-          # environment/ (see scripts/build_base_images.sh).
-          docker build --platform linux/amd64 -t mdarena:latest environment
+          set -euo pipefail
+          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
+          IMAGE="ghcr.io/${owner}/mdarena:latest"
+          echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin >/dev/null 2>&1 \
+            || echo "WARN: docker login to ghcr.io failed; image cache disabled"
+          if docker pull "$IMAGE"; then
+            docker tag "$IMAGE" mdarena:latest
+            echo "source=ghcr" >> "$GITHUB_OUTPUT"
+            echo "Pulled cached base image: $IMAGE"
+          else
+            echo "No cached image on GHCR; building mdarena:latest from environment/"
+            # There is no Dockerfile at the repo root: the build context is
+            # environment/ (see scripts/build_base_images.sh).
+            docker build --platform linux/amd64 -t mdarena:latest environment
+            echo "source=built" >> "$GITHUB_OUTPUT"
+          fi
           docker images
           docker system df
 
-      - name: Run task 02_conc_diff_sys_traj (oracle agent, verification off)
+      - name: Push base image to GHCR cache
+        if: steps.image.outputs.source == 'built'
+        continue-on-error: true
         run: |
-          harbor run \
-            -p tasks/02_conc_diff_sys_traj \
-            --agent oracle \
-            --disable-verification \
-            --yes \
-            --job-name ci-02_conc_diff_sys_traj
+          set -euo pipefail
+          docker tag mdarena:latest "$IMAGE"
+          docker push "$IMAGE"
+
+      - name: Make GHCR cache package public (free storage)
+        if: steps.image.outputs.source == 'built'
+        continue-on-error: true
+        run: |
+          curl -sS -X PATCH \
+            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -d '{"visibility":"public"}' \
+            "https://api.github.com/user/packages/container/mdarena" | head -c 500 || true
+
+      - name: Run task ${{ inputs.task }} (oracle agent, verification off)
         env:
+          REQUESTED_TASK: ${{ inputs.task }}
           # task.toml [verifier.env] references ${CLAUDE_CODE_OAUTH_TOKEN}, and
           # Harbor 0.32 preflights that variable even with --disable-verification
           # and the credential-free oracle agent (it exits 1 with "Missing
@@ -69,6 +115,41 @@ jobs:
           # Harbor scrubs TOKEN-named values from trial files, and a short value
           # such as "1" would collide with ordinary text and corrupt result.json.
           CLAUDE_CODE_OAUTH_TOKEN: ci-placeholder-not-a-real-token-0123456789abcdef
+        run: |
+          set -euo pipefail
+          REQUESTED="${REQUESTED_TASK}"
+          case "$REQUESTED" in
+            all|ALL)
+              mapfile -t TASKS < <(find tasks -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort)
+              ;;
+            *)
+              if [ ! -d "tasks/$REQUESTED" ]; then
+                echo "::error::Unknown task '$REQUESTED'. Available tasks:"
+                ls tasks
+                exit 1
+              fi
+              TASKS=("$REQUESTED")
+              ;;
+          esac
+          echo "Tasks to run (${#TASKS[@]}): ${TASKS[*]}"
+          FAILED=0
+          for t in "${TASKS[@]}"; do
+            echo "======================= $t ======================="
+            if ! harbor run \
+              -p "tasks/$t" \
+              --agent oracle \
+              --disable-verification \
+              --yes \
+              --job-name "ci-$t"; then
+              FAILED=$((FAILED + 1))
+              echo "::error::Task $t failed"
+            fi
+          done
+          echo "TASKS=${#TASKS[@]} FAILED=$FAILED"
+          echo "TASKS_FAILED=$FAILED" >> "$GITHUB_ENV"
+          if [ "$FAILED" -gt 0 ]; then
+            exit 1
+          fi
 
       - name: Make results readable and summarize
         if: always()
@@ -81,8 +162,8 @@ jobs:
           find jobs trials -type f 2>/dev/null | head -300 || true
           echo "===== final_answer.txt ====="
           find jobs trials -name final_answer.txt -print -exec cat {} \; 2>/dev/null || true
-          echo "===== results.json ====="
-          find jobs trials -name results.json -print -exec head -c 6000 {} \; 2>/dev/null || true
+          echo "===== result.json ====="
+          find jobs trials -name result.json -print -exec sh -c 'head -c 3000 "$1"; echo' _ {} \; 2>/dev/null | head -c 30000 || true
 
       - name: Upload trials and jobs
         if: always()
@@ -94,3 +175,21 @@ jobs:
             jobs/
           if-no-files-found: warn
           retention-days: 14
+
+      - name: Notify Telegram (optional, skipped if secrets are absent)
+        if: always()
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          TASK: ${{ inputs.task }}
+          JOB_STATUS: ${{ job.status }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "${TG_BOT_TOKEN:-}" ] || [ -z "${TG_CHAT_ID:-}" ]; then
+            echo "Telegram secrets not configured; skipping notification."
+            exit 0
+          fi
+          TEXT="MDArena CI: task=${TASK} | status=${JOB_STATUS} | run: ${RUN_URL}"
+          curl -fsS -X POST "https://api.telegram.org/bot${TG_BOT_TOKEN}/sendMessage" \
+            --data-urlencode "chat_id=${TG_CHAT_ID}" \
+            --data-urlencode "text=${TEXT}" >/dev/null || true

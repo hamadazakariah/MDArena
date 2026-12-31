@@ -95,6 +95,7 @@ tasks/*/tmp*
 tasks/*/*pca_plumed_trial*
 tasks/*tmp*
 /jobs/
+/ci-artifacts/
 # Authoring-loop artifacts (see .loops/) - generated locally, never committed.
 # Backed up outside the repo in MDArena_authoring_artifacts/.
 tasks/*/gathering.md
