@@ -1,14 +1,12 @@
 # Project State — MDArena
-- **Current Goal:** Installer MDArena + Harbor sur ce PC et pouvoir lancer un task benchmark.
+- **Current Goal:** ✅ Voie CI atteinte : la tâche `02_conc_diff_sys_traj` tourne de bout en bout sur GitHub Actions (fork `hamadazakariah/MDArena`) avec le Dockerfile local, sans la VM QEMU TCG. Extension possible : vrai agent/juge Anthropic, ou autres tâches via un input `task`.
 - **Completed:**
-  - Repo cloné dans `MDArena` (50 tasks); `scripts/validate_tasks.py` → « Validated 50 task(s) ».
-  - Python 3.12 user-local (`%LOCALAPPDATA%\Programs\Python\Python312`) + venv `.venv` avec MDArena éditable et `requirements-dev.txt`; `python -m analysis --help` OK, wrapper `%USERPROFILE%\.local\bin\mdarena.cmd`.
-  - Harbor 0.32.0 installé via uv (`%USERPROFILE%\.local\bin\harbor.exe`), ajouté au PATH utilisateur; `harbor --version` → 0.32.0; `mdarena.cmd --help` OK.
-  - `harbor run` s'arrête sur « Docker is not installed or not on PATH ».
-  - Admin via UAC (élévation `Start-Process -Verb RunAs`, utilisateur FU membre Administrateurs) OK; HP ProBook 650 G2, BIOS N76 01.09, Hyper-V-All déjà activé, WSL/VirtualMachinePlatform désactivés.
-  - HP WMI `root\hp\InstrumentedBIOS` accessible en admin: `Virtualization Technology (VTx)` = `*Disable,Enable`, mais `Setup Password` IsSet=1 → `SetBIOSSetting` renvoie 6 (Access Denied) ; mot de passe BIOS oublié.
-  - Alternative Windows sans VT-x : QEMU TCG 11.2.0 installé (`C:\Program Files\qemu`), VM Debian 12 cloud dans `MDArena\vm` (2 vCPU, 3 Go RAM, disque 40 Go, SSH 127.0.0.1:2222 clé `vm\vmkey`, user `mdarena`); Docker 29.10.2 + Compose v5.8.1 + Harbor 0.32.0 installés dans la VM; repo copié dans `~/MDArena`.
-  - Build `mdarena:latest` : 1er essai ~5,8 h (étape 13 à 40 %, tué redémarrage serveur). 2e essai en cours : step #13 ~24 % après ~7 min (TCG emu). Watcher `wait_build.ps1` relancé (poll 180 s) mais détection processus dysfonctionnelle (buildkit tourne sous `dockerd` mais nom `docker-buildx` introuvable). Image pas encore créée. Estimé total 10–15 h sur TCG (sans GPU CUDA / VT-x).
-- **Next Step:** Attendre la fin du build dans la VM (QEMU TCG ~20x plus lent: plusieurs heures probables), puis lancer `harbor run -p tasks/02_conc_diff_sys_traj --disable-verification` (pas de token Anthropic) dans `~/MDArena`; vérifier durée réelle.
-- **Key Files:** `README.md`, `scripts/build_base_images.sh`, `environment/Dockerfile`, `run-config.example.yaml`, `tasks/README.md`, `vm\vmkey`, `.venv\Scripts\python.exe`.
-- **Blockers:** VT-x verrouillé par mot de passe BIOS Setup oublié; juge Anthropic indisponible (utiliser `--disable-verification`); QEMU TCG très lent.
+  - Repo MDArena (50 tasks) validé; Harbor 0.32.0 + venv Python 3.12 OK; VM QEMU Debian de secours (build TCG ~10-15 h).
+  - Workflow `.github/workflows/mdarena.yml` (7 steps) : checkout, nettoyage disque, uv + harbor 0.32.0, build `mdarena:latest` depuis `environment/`, run oracle, résumé, upload artifact `mdarena-results`.
+  - Auth GitHub GCM = **hamadazakariah** (scopes gist/repo/workflow); fork public + remote `fork`; commits `3ae87c4` (workflow) et `070ae36` (correctif token).
+  - Run1 52850790460 = failure préflight `CLAUDE_CODE_OAUTH_TOKEN [verifier.env]` malgré `--disable-verification`; image Docker buildée OK ~40 min (11.8 GB). Correctif : placeholder unique dans `env:` du step Harbor.
+  - **Run2 52871174899 = SUCCESS** (https://github.com/hamadazakariah/MDArena/actions/runs/52871174899) : build ~29 min, trial ~19 s (agent oracle 1,2 s), `n_completed_trials=1`, `n_errored=0`, `exception_info=null`. Artifact 8301 o téléchargé dans `ci-artifacts/mdarena-results-run2/` (+ `job2.log`, `ci_watch.log`).
+  - Résultat vérifié : `jobs/ci-02.../02...__Z5RiRVy/artifacts/app/final_answer.txt` = oracle correct — traj1 **5105** atomes / **138** protéines / 101 frames vs traj2 **47411** / **2643** / 101; **CANNOT be concatenated**, `traj_combined.xtc` volontairement absent; `agent/oracle.txt` concordant.
+- **Next Step:** Pour un vrai score : mettre `CLAUDE_CODE_OAUTH_TOKEN` en secret Actions, retirer le placeholder + `--disable-verification` (juge `claude-opus-5`). Pour lancer d'autres tâches : ajouter un input `task` au workflow (l'image de base est commune et validée). Sinon conserver QEMU en secours.
+- **Key Files:** `.github/workflows/mdarena.yml`, `environment/Dockerfile`, `tasks/02_conc_diff_sys_traj/solution/solve.py`, `ci-artifacts/mdarena-results-run2/jobs/ci-02_conc_diff_sys_traj/02_conc_diff_sys_traj__Z5RiRVy/{artifacts/app/final_answer.txt,agent/oracle.txt,result.json}`, `ci-artifacts/job2.log`, `ci_watch.log`.
+- **Blockers / Notes:** `verifier_result=null` + `reward_valid=false` sont NORMAUX avec vérification off (le run reste success). Warning bénin « Skipping image OS validation ... docker inspect returned 1 ». Dossier parasite `Documents\Projet par default` (sans MDArena) : cibler celui qui contient `MDArena\.git`.

@@ -1,0 +1,3 @@
+traj1: 5105 atoms, 101 frames, 138 protein atoms
+traj2: 47411 atoms, 101 frames, 2643 protein atoms
+incompatible: atom count (5105 vs 47411); protein size (138 vs 2643 atoms); composition (only in traj1: ['NA']; only in traj2: ['ALA', 'ARG', 'ASN', 'CL', 'CYS', 'GLN', 'HIS', 'ILE', 'LEU', 'LYS', 'MET', 'PHE', 'SER', 'VAL']) - no trajectory written

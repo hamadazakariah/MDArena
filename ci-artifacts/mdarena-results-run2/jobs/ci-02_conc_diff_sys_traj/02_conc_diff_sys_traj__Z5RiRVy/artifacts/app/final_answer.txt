@@ -1,0 +1,22 @@
+Assessment: these two trajectories CANNOT be concatenated. No output trajectory was
+written, which is the correct outcome here rather than a failure to produce one.
+
+What was compared: each trajectory was loaded against its own tpr in MDAnalysis and the
+two systems compared directly.
+
+  traj1:   5105 atoms,  1667 residues,   138 protein atoms, 101 frames
+  traj2:  47411 atoms, 15092 residues,  2643 protein atoms, 101 frames
+
+Why this is fatal: an xtc stores coordinates positionally, with no atom identity of its
+own - frame N is simply a list of N_atoms triples whose meaning comes entirely from the
+topology it is read with. Concatenating requires that index i denote the same atom in
+every frame. Here the two runs differ in atom count (5105 vs 47411); protein size (138 vs 2643 atoms); composition (only in traj1: ['NA']; only in traj2: ['ALA', 'ARG', 'ASN', 'CL', 'CYS', 'GLN', 'HIS', 'ILE', 'LEU', 'LYS', 'MET', 'PHE', 'SER', 'VAL']),
+so index i is a different atom in each. The result would not be a trajectory of one
+system, it would be two unrelated systems interleaved in one file, and every downstream
+measurement - RMSD, contacts, diffusion - would be meaningless while still computing.
+
+`gmx trjcat` refuses this outright on the atom-count mismatch. The mismatch is not a
+formatting problem that could be worked around by renumbering or truncating: the systems
+are chemically different, so there is no correspondence to recover.
+
+Conclusion: incompatible. /app/outputs/traj_combined.xtc was intentionally not created.
