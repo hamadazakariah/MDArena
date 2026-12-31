@@ -93,17 +93,6 @@ jobs:
           docker tag mdarena:latest "$IMAGE"
           docker push "$IMAGE"
 
-      - name: Make GHCR cache package public (free storage)
-        if: steps.image.outputs.source == 'built'
-        continue-on-error: true
-        run: |
-          curl -sS -X PATCH \
-            -H "Authorization: Bearer ${{ secrets.GITHUB_TOKEN }}" \
-            -H "Accept: application/vnd.github+json" \
-            -H "X-GitHub-Api-Version: 2022-11-28" \
-            -d '{"visibility":"public"}' \
-            "https://api.github.com/user/packages/container/mdarena" | head -c 500 || true
-
       - name: Run task ${{ inputs.task }} (oracle agent, verification off)
         env:
           REQUESTED_TASK: ${{ inputs.task }}
