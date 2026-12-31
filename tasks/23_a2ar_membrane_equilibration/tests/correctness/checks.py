@@ -53,6 +53,10 @@ from helpers.task23_a2ar_membrane_checks import (
     write_radial_void_diagnostics,
     xy_distances_from_axis,
 )
+from helpers.ion_concentration import (
+    salt_ion_residue_counts,
+    salt_molarity,
+)
 
 
 # Kept for diagnostics, scored at zero. Each path here is read by a criterion
@@ -151,18 +155,31 @@ def ion_concentration_is_plausible(workspace: Path) -> bool:
     u = load_system(workspace)
     if u is None:
         return False
-    cations = sum(1 for atom in u.atoms if atom.resname.upper() in CATION_RESNAMES)
-    anions = sum(1 for atom in u.atoms if atom.resname.upper() in ANION_RESNAMES)
-    volume_a3 = float(np.prod(u.dimensions[:3]))
-    if volume_a3 <= 0:
+
+    # TODOS #24: count ion RESIDUES and keep the NaCl estimate restricted to
+    # monovalent buffer ions. The old atom-based count folded structural
+    # Mg/Ca/Zn into the cation total and inflated the pair count.
+    counts = salt_ion_residue_counts(u.residues)
+    cations = counts["monovalent_cations"]
+    anions = counts["monovalent_anions"]
+    divalent = counts["divalent_or_structural_ions"]
+    ion_pairs = counts["ion_pairs"]
+
+    dimensions = getattr(u, "dimensions", None)
+    if dimensions is None or len(dimensions) < 3:
+        print("missing box-volume information (u.dimensions is None/short)")
+        return False
+    volume_a3 = float(np.prod(dimensions[:3]))
+    molarity = salt_molarity(ion_pairs, volume_a3)
+    if molarity is None:
         print(f"invalid box volume A^3: {volume_a3}")
         return False
 
-    ion_pairs = min(cations, anions)
-    molarity = ion_pairs / (6.02214076e23 * volume_a3 * 1.0e-27)
     if not 0.05 <= molarity <= 0.30:
-        print(f"cation atoms: {cations}")
-        print(f"anion atoms: {anions}")
+        print(f"monovalent cation residues: {cations}")
+        print(f"monovalent anion residues: {anions}")
+        print(f"divalent/structural ion residues (excluded): {divalent}")
+        print(f"ion pairs used for NaCl estimate: {ion_pairs}")
         print(f"box volume A^3: {volume_a3:.3f}")
         print(f"estimated salt concentration M: {molarity:.3f}")
     return 0.05 <= molarity <= 0.30

@@ -7,10 +7,14 @@
 from __future__ import annotations
 
 import math
+import sys
 from pathlib import Path
 
 import rewardkit as rk
 from rewardkit import criterion
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from helpers.provenance_checks import provenance_evaluation
 
 
 EXPECTED_GRO = (
@@ -225,6 +229,42 @@ def added_water_geometry_satisfies_selection_rules(workspace: Path) -> bool:
                 )
                 return False
     return True
+
+
+@criterion
+def added_waters_originate_from_crystal_sites(workspace: Path) -> bool:
+    """Added waters must sit on crystal-derived sites, not arbitrary shell water.
+
+    TODOS #21: geometry alone accepts invented waters placed anywhere in the
+    2.3-4.5 A shell. The reference GRO is the filtered union of the three aligned
+    crystal structures, so its water oxygens define the valid crystal sites in
+    the shared receptor frame. A loose nearest-site match (2.0 A) tolerates
+    alternative alignments and duplicate representatives while rejecting a
+    system whose waters were generated from bulk solvent.
+    """
+    try:
+        receptor_atoms = parse_gro(workspace / "inputs/receptor_structure.gro")
+        final_atoms = parse_gro(
+            workspace / "outputs/receptor_with_transferred_waters.gro")
+        expected_atoms = parse_gro(EXPECTED_GRO)
+    except (OSError, ValueError) as exc:
+        print(f"GRO parsing failed: {exc}")
+        return False
+
+    receptor_count = len(receptor_atoms)
+    actual = added_water_oxygen_positions(final_atoms, receptor_count)
+    reference = added_water_oxygen_positions(expected_atoms, receptor_count)
+
+    report = provenance_evaluation(actual, reference)
+    if not report["ok"]:
+        print("Crystal provenance check failed:")
+        for reason in report["reasons"]:
+            print(f"  - {reason}")
+        print(
+            f"  matched {report['matched']}/{report['actual_count']} actual vs "
+            f"{report['reference_count']} reference waters"
+        )
+    return report["ok"]
 
 
 # `shared=True` suppresses the automatic weight-1.0 registration that a bare

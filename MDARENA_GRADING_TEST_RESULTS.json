@@ -1,0 +1,283 @@
+{
+  "generated_at": "2027-01-01 00:29:41",
+  "python": "3.10.0",
+  "executable": "C:\\Program Files\\Python310\\python.exe",
+  "total": 45,
+  "passed": 45,
+  "failed": 0,
+  "errors": 0,
+  "all_passed": true,
+  "duration_s": 0.27,
+  "tests": [
+    {
+      "id": "grading_fixes.test_edge_cases.Task13CrossChainTests.test_altloc_residue_reused_numbering_two_chains",
+      "outcome": "passed",
+      "duration_s": 0.016,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task13CrossChainTests.test_chain_rewrite_across_two_chains_passes",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task13CrossChainTests.test_duplicate_residue_numbering_across_chains_passes",
+      "outcome": "passed",
+      "duration_s": 0.015,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task13CrossChainTests.test_real_1a6m_identity_does_not_span_chains_and_collapse_passes",
+      "outcome": "passed",
+      "duration_s": 0.125,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task13CrossChainTests.test_true_duplicate_atom_record_still_fails",
+      "outcome": "passed",
+      "duration_s": 0.016,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task21BoundaryTests.test_distance_boundary_inclusive",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task21BoundaryTests.test_precision_7_of_10_fails",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task21BoundaryTests.test_precision_definition_8_of_10",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task21BoundaryTests.test_ratio_boundaries",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task21BoundaryTests.test_real_task21_artifact_self_provenance",
+      "outcome": "passed",
+      "duration_s": 0.047,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task22BoundaryTests.test_077_and_076_both_pass_justified_070_rule",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task22BoundaryTests.test_limits_plus_minus_one_accepted",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task22BoundaryTests.test_optional_band_boundary_is_077_inclusive",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task22BoundaryTests.test_out_of_range_number_not_extracted",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task22BoundaryTests.test_threshold_070_consistent_by_default_band_flags",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task22BoundaryTests.test_zero_and_069_rejected_for_suitable",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task23IonEdgeTests.test_divalent_do_not_change_pair_count",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task23IonEdgeTests.test_missing_or_bad_volume",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task23IonEdgeTests.test_realistic_gromacs_na_cl_residues",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_edge_cases.Task23IonEdgeTests.test_unusual_names_and_lowercase",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task13AltlocTests.test_invented_heavy_atom_fails",
+      "outcome": "passed",
+      "duration_s": 0.015,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task13AltlocTests.test_missing_core_atom_fails",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task13AltlocTests.test_mixed_conformer_within_residue_fails",
+      "outcome": "passed",
+      "duration_s": 0.016,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task13AltlocTests.test_pdbfixer_style_chain_split_and_record_rewrite_passes",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task13AltlocTests.test_remaining_altloc_fails",
+      "outcome": "passed",
+      "duration_s": 0.016,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task13AltlocTests.test_same_chain_reference_style_passes",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task21ProvenanceTests.test_count_flood_fails_ratio",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task21ProvenanceTests.test_empty_actual_fails",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task21ProvenanceTests.test_empty_reference_fails_safely",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task21ProvenanceTests.test_identical_sites_pass",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task21ProvenanceTests.test_invented_far_waters_fail_precision",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task21ProvenanceTests.test_slightly_shifted_sites_within_tolerance_pass",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task22CorrelationTests.test_borderline_071_passes_reference_rule_but_optional_band_flags",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task22CorrelationTests.test_contradictory_weak_correlation_rejected",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task22CorrelationTests.test_extract_ignores_threshold_only",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task22CorrelationTests.test_missing_number_is_not_a_false_claim",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task22CorrelationTests.test_not_suitable_with_strong_r_rejected",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task22CorrelationTests.test_not_suitable_with_weak_r_accepted",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task22CorrelationTests.test_reference_answer_accepted",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task22CorrelationTests.test_sign_flip_accepted",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task22CorrelationTests.test_trusted_oracle_reference_exact_template_passes",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task23IonTests.test_accepts_plain_strings_and_aliases",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task23IonTests.test_counts_residues_and_excludes_divalent",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task23IonTests.test_molarity_formula",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    },
+    {
+      "id": "grading_fixes.test_grading_fixes.Task23IonTests.test_structural_zinc_does_not_inflate_concentration",
+      "outcome": "passed",
+      "duration_s": 0.0,
+      "message": ""
+    }
+  ]
+}
