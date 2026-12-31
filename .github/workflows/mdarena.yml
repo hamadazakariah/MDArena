@@ -60,6 +60,15 @@ jobs:
             --disable-verification \
             --yes \
             --job-name ci-02_conc_diff_sys_traj
+        env:
+          # task.toml [verifier.env] references ${CLAUDE_CODE_OAUTH_TOKEN}, and
+          # Harbor 0.32 preflights that variable even with --disable-verification
+          # and the credential-free oracle agent (it exits 1 with "Missing
+          # Environment Variables"). The verifier never runs here, so a unique
+          # non-secret placeholder satisfies expansion. Keep it long/unique:
+          # Harbor scrubs TOKEN-named values from trial files, and a short value
+          # such as "1" would collide with ordinary text and corrupt result.json.
+          CLAUDE_CODE_OAUTH_TOKEN: ci-placeholder-not-a-real-token-0123456789abcdef
 
       - name: Make results readable and summarize
         if: always()
