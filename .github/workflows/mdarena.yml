@@ -62,36 +62,30 @@ jobs:
           # Make the shim available to every later step.
           echo "$HOME/.local/bin" >> "$GITHUB_PATH"
 
-      - name: Prepare base image mdarena:latest (pull from GHCR or build)
+      - name: Prepare base image (pinned immutable AVX2 digest)
         id: image
         run: |
           set -euo pipefail
-          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          IMAGE="ghcr.io/${owner}/mdarena:latest"
-          echo "IMAGE=${IMAGE}" >> "$GITHUB_ENV"
+          # Production release AVX2_256 GROMACS image, validated by CI run
+          # 53063166512 (Tasks 13/21/22/23 Oracle rc=0; Task 22 r=-0.9702).
+          # Pinned by digest for reproducibility. The mutable :latest tag is
+          # intentionally NOT pulled, rebuilt, or pushed by this workflow.
+          IMAGE_REF="ghcr.io/hamadazakariah/mdarena@sha256:be953dbed2e1f603dbc77c36b15fb3dc9b58fdfaf194e6c9cbe68232624c1bf6"
+          echo "IMAGE_REF=${IMAGE_REF}" >> "$GITHUB_ENV"
           echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin >/dev/null 2>&1 \
-            || echo "WARN: docker login to ghcr.io failed; image cache disabled"
-          if docker pull "$IMAGE"; then
-            docker tag "$IMAGE" mdarena:latest
-            echo "source=ghcr" >> "$GITHUB_OUTPUT"
-            echo "Pulled cached base image: $IMAGE"
-          else
-            echo "No cached image on GHCR; building mdarena:latest from environment/"
-            # There is no Dockerfile at the repo root: the build context is
-            # environment/ (see scripts/build_base_images.sh).
-            docker build --platform linux/amd64 -t mdarena:latest environment
-            echo "source=built" >> "$GITHUB_OUTPUT"
-          fi
+            || echo "WARN: docker login to ghcr.io failed; trying anonymous pull"
+          docker pull "$IMAGE_REF"
+          docker tag "$IMAGE_REF" mdarena:latest
+          echo "source=pinned-digest" >> "$GITHUB_OUTPUT"
+          echo "Using pinned base image: $IMAGE_REF"
           docker images
           docker system df
 
-      - name: Push base image to GHCR cache
-        if: steps.image.outputs.source == 'built'
-        continue-on-error: true
+      - name: Push base image to GHCR cache (DISABLED for immutable digest release)
+        if: ${{ false }}
         run: |
-          set -euo pipefail
-          docker tag mdarena:latest "$IMAGE"
-          docker push "$IMAGE"
+          echo "Disabled: production CI consumes the validated immutable digest."
+          echo "Rebuilding or pushing :latest is a separate, explicitly authorized promotion."
 
       - name: Run task ${{ inputs.task }} (oracle agent, verification off)
         env:
