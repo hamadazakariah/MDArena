@@ -1,0 +1,74 @@
+name: task22-portable-simd-diagnostic
+
+# ISOLATED Task 22 SIGILL investigation.
+# Branch: task22-avx2-portability-diagnostic (based on main).
+# Builds a portable AVX2_256 GROMACS image and pushes ONLY the unique tag
+#   ghcr.io/hamadazakariah/mdarena:avx2-portable-<full-sha>
+# Never tags/pushes `latest`. Runs gmx SIMD checks + Task 22/13/21/23 Oracles.
+
+on:
+  push:
+    branches:
+      - task22-avx2-portability-diagnostic
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  portable-diag:
+    name: Portable AVX2 GROMACS diagnostic
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Checkout diagnostic branch
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
+          docker image prune --all --force || true
+          df -h /
+
+      - name: Runner hardware diagnostics
+        run: |
+          {
+            echo "# Runner hardware (host)"
+            echo "RUNNER_NAME=${RUNNER_NAME:-}"
+            echo "ImageOS=${ImageOS:-} ImageVersion=${ImageVersion:-}"
+            echo "RUNNER_ARCH=${RUNNER_ARCH:-}"
+            uname -a
+            uname -m
+            echo "## lscpu"
+            lscpu | grep -E 'Architecture|^CPU\(s\)|Vendor ID|Model name|CPU family|Model:|Flags' || true
+            echo "## SIMD support"
+            echo "avx:     $(grep -o -m1 -w avx /proc/cpuinfo || echo NO)"
+            echo "avx2:    $(grep -o -m1 -w avx2 /proc/cpuinfo || echo NO)"
+            echo "avx512f: $(grep -o -m1 -w avx512f /proc/cpuinfo || echo NO)"
+            echo "fma:     $(grep -o -m1 -w fma /proc/cpuinfo || echo NO)"
+            echo "## Docker"
+            docker version --format 'server={{.Server.Version}} arch={{.Server.Arch}}' || true
+          } | tee diagnostic-host-info.txt
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Build portable image, push unique tag, run SIMD + Oracle regressions
+        env:
+          GITHUB_SHA: ${{ github.sha }}
+          IMAGE_OWNER: ${{ github.repository_owner }}
+        run: bash diagnostic/ci_portable_diagnostic.sh
+
+      - name: Upload diagnostic logs and Oracle run dirs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: task22-portable-diag
+          path: |
+            diagnostic-host-info.txt
+            diagnostic-logs/
+            diagnostic-runs/
+          if-no-files-found: warn
+          retention-days: 14

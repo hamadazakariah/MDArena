@@ -122,6 +122,7 @@ RUN wget -q https://ftp.gromacs.org/gromacs/gromacs-2025.4.tar.gz \
     && tar xzf gromacs-2025.4.tar.gz && rm gromacs-2025.4.tar.gz \
     && cd gromacs-2025.4 && mkdir build && cd build \
     && cmake .. -DGMX_GPU=CUDA -DREGRESSIONTEST_DOWNLOAD=OFF \
+    -DGMX_SIMD=AVX2_256 \
     -DGMX_USE_PLUMED=ON \
     -DCMAKE_INSTALL_PREFIX=/opt/gromacs \
     && make -j$(nproc) && make install \
@@ -151,6 +152,7 @@ RUN wget -q https://ftp.gromacs.org/gromacs/gromacs-2024.3.tar.gz \
     && plumed patch -p -e gromacs-2024.3 -m shared \
     && mkdir build && cd build \
     && cmake .. -DGMX_GPU=CUDA -DREGRESSIONTEST_DOWNLOAD=OFF \
+    -DGMX_SIMD=AVX2_256 \
     -DCMAKE_INSTALL_PREFIX=/opt/gromacs-plumed \
     && make -j$(nproc) && make install \
     && cd /opt && rm -rf gromacs-2024.3
