@@ -1,0 +1,113 @@
+name: task48-avx2-validation
+
+# Temporary CI validation for Task 48 (GROMACS 2024.3 + classic PLUMED patch)
+# on the immutable AVX2_256 image. Runs the REAL task image (its thin
+# Dockerfile prepends /opt/gromacs-plumed/bin) and the Oracle solve.sh.
+# This branch is CI-only; it is not merged to main and does not touch GHCR latest.
+
+on:
+  push:
+    branches: [ ci/task48-avx2-validation ]
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  task48:
+    name: Task 48 PLUMED 2024.3 on AVX2 image
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/lib/android /opt/hostedtoolcache
+          docker image prune --all --force || true
+          df -h /
+
+      - name: Log in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Pull immutable AVX2 image and tag as local mdarena:latest
+        run: |
+          set -euo pipefail
+          IMG="ghcr.io/hamadazakariah/mdarena@sha256:be953dbed2e1f603dbc77c36b15fb3dc9b58fdfaf194e6c9cbe68232624c1bf6"
+          docker pull "$IMG"
+          docker tag "$IMG" mdarena:latest
+          docker images | head -20
+
+      - name: Build Task 48 image (PATH -> GROMACS 2024.3 PLUMED)
+        run: |
+          set -euo pipefail
+          docker build --platform linux/amd64 \
+            -t task48-avx2 \
+            tasks/48_cb7_10_alchemical_metadynamics/environment
+
+      - name: Record GROMACS / PLUMED version inside Task 48 image
+        run: |
+          docker run --rm task48-avx2 gmx -version 2>&1 | tee task48-gmx-version.txt
+          {
+            echo "## which gmx"; docker run --rm task48-avx2 bash -c 'command -v gmx; gmx -version | grep -E "GROMACS version|SIMD"'
+          } | tee -a task48-gmx-version.txt
+
+      - name: Run Task 48 Oracle solve.sh
+        id: oracle
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          mkdir -p run/app
+          docker run --rm --platform linux/amd64 \
+            -v "$PWD/run/app:/app" \
+            -v "$PWD/tasks/48_cb7_10_alchemical_metadynamics/environment/inputs:/app/inputs:ro" \
+            -v "$PWD/tasks/48_cb7_10_alchemical_metadynamics/solution:/solution:ro" \
+            task48-avx2 bash /solution/solve.sh 2>&1 | tee task48-oracle.log
+          echo "oracle_rc=${PIPESTATUS[0]}" | tee task48-rc.txt
+
+      - name: Collect evidence
+        if: always()
+        run: |
+          set +e
+          mkdir -p evidence
+          cp task48-gmx-version.txt task48-oracle.log task48-rc.txt evidence/ 2>/dev/null
+          cp -r run/app evidence/app 2>/dev/null
+          echo "===== required files ====="
+          for f in final_answer.txt outputs/plumed.dat outputs/run_log.txt; do
+            if [ -s "run/app/$f" ]; then echo "PRESENT non-empty: $f ($(wc -c < "run/app/$f") bytes)"; else echo "MISSING/EMPTY: $f"; fi
+          done | tee evidence/required-files.txt
+          echo "===== oracle rc ====="; cat task48-rc.txt | tee -a evidence/required-files.txt
+          echo "===== final answer head ====="; head -40 run/app/final_answer.txt 2>/dev/null | tee evidence/final-answer-head.txt
+          echo "===== COLVAR/HILLS ====="
+          ls -la run/app/outputs 2>/dev/null | tee evidence/outputs-listing.txt
+          head -5 run/app/outputs/COLVAR 2>/dev/null | tee evidence/colvar-head.txt
+          grep -c '^' run/app/outputs/HILLS 2>/dev/null | tee evidence/hills-lines.txt
+
+      - name: Upload Task 48 evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: task48-avx2-canary
+          path: |
+            evidence/
+            task48-gmx-version.txt
+            task48-oracle.log
+            task48-rc.txt
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Assert Task 48 success
+        if: always()
+        run: |
+          set -u
+          RC=$(sed -n 's/oracle_rc=//p' task48-rc.txt | tr -d '[:space:]')
+          FAIL=0
+          [ "$RC" = "0" ] || { echo "::error::Oracle rc=$RC"; FAIL=1; }
+          [ -s run/app/final_answer.txt ] || { echo "::error::final_answer.txt missing/empty"; FAIL=1; }
+          [ -s run/app/outputs/plumed.dat ] || { echo "::error::plumed.dat missing/empty"; FAIL=1; }
+          grep -qi '2024.3' task48-gmx-version.txt || { echo "::error::GROMACS 2024.3 not reported"; FAIL=1; }
+          grep -qi 'plumed' task48-gmx-version.txt || { echo "::error::PLUMED build not reported"; FAIL=1; }
+          if [ "$FAIL" -ne 0 ]; then exit 1; fi
+          echo "TASK48_CANARY_PASS"
